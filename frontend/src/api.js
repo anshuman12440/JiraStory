@@ -1,0 +1,36 @@
+const BASE = '/api';
+
+async function request(url, options = {}) {
+  let res;
+  try {
+    res = await fetch(BASE + url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    });
+  } catch (networkErr) {
+    throw new Error(`Cannot reach backend. Is it running on port 4000? (${networkErr.message})`);
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const body = await res.json();
+      detail = body.error || JSON.stringify(body);
+    } catch { /* body wasn't JSON */ }
+    throw new Error(`${res.status} ${res.statusText}${detail ? ' — ' + detail : ''}`);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+export const api = {
+  listSprints: () => request('/sprints'),
+  createSprint: (data) => request('/sprints', { method: 'POST', body: JSON.stringify(data) }),
+  deleteSprint: (id) => request(`/sprints/${id}`, { method: 'DELETE' }),
+
+  listStories: (sprintId) => request(`/sprints/${sprintId}/stories`),
+  createStory: (sprintId, data) =>
+    request(`/sprints/${sprintId}/stories`, { method: 'POST', body: JSON.stringify(data) }),
+  updateStory: (id, data) =>
+    request(`/stories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteStory: (id) => request(`/stories/${id}`, { method: 'DELETE' }),
+};
