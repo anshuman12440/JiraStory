@@ -1,38 +1,61 @@
 import express from 'express';
 import cors from 'cors';
+import mongoose from 'mongoose';
 import { nanoid } from 'nanoid';
-import { readFile, writeFile } from 'fs/promises';
-import { existsSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import 'dotenv/config';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const DATA_FILE = join(__dirname, 'data.json');
+const { MONGODB_URI, PORT = 4000, FRONTEND_URL } = process.env;
+
+if (!MONGODB_URI) {
+  console.error('ERROR: MONGODB_URI is not set. Create a .env file (see .env.example).');
+  process.exit(1);
+}
+
+await mongoose.connect(MONGODB_URI);
+console.log('Connected to MongoDB');
+
+const sprintSchema = new mongoose.Schema({
+  _id: { type: String, default: () => nanoid(8) },
+  name: String,
+  startDate: String,
+  endDate: String,
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { versionKey: false });
+
+const storySchema = new mongoose.Schema({
+  _id: { type: String, default: () => nanoid(8) },
+  sprintId: String,
+  storyNumber: String,
+  title: String,
+  description: String,
+  comments: String,
+  documentLink: String,
+  status: String,
+  createdAt: { type: String, default: () => new Date().toISOString() },
+}, { versionKey: false });
+
+const Sprint = mongoose.model('Sprint', sprintSchema);
+const Story = mongoose.model('Story', storySchema);
+
+const toSprint = (d) => ({ id: d._id, name: d.name, startDate: d.startDate, endDate: d.endDate, createdAt: d.createdAt });
+const toStory = (d) => ({
+  id: d._id, sprintId: d.sprintId, storyNumber: d.storyNumber, title: d.title,
+  description: d.description, comments: d.comments, documentLink: d.documentLink,
+  status: d.status, createdAt: d.createdAt,
+});
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: FRONTEND_URL ? FRONTEND_URL.split(',').map(s => s.trim()) : true }));
 app.use(express.json({ limit: '5mb' }));
 
-// Wrapper so async route errors reach the error middleware (Express 4 doesn't auto-forward rejected promises)
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-async function readData() {
-  if (!existsSync(DATA_FILE)) {
-    return { sprints: [], stories: [] };
-  }
-  const raw = await readFile(DATA_FILE, 'utf-8');
-  if (!raw.trim()) return { sprints: [], stories: [] };
-  return JSON.parse(raw);
-}
-
-async function writeData(data) {
-  await writeFile(DATA_FILE, JSON.stringify(data, null, 2));
-}
+app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // ---------- Sprints ----------
 app.get('/api/sprints', wrap(async (req, res) => {
-  const data = await readData();
-  res.json(data.sprints);
+  const list = await Sprint.find().lean();
+  res.json(list.map(toSprint));
 }));
 
 app.post('/api/sprints', wrap(async (req, res) => {
@@ -40,65 +63,46 @@ app.post('/api/sprints', wrap(async (req, res) => {
   if (!name || !startDate || !endDate) {
     return res.status(400).json({ error: 'name, startDate, endDate are required' });
   }
-  const data = await readData();
-  const sprint = { id: nanoid(8), name, startDate, endDate, createdAt: new Date().toISOString() };
-  data.sprints.push(sprint);
-  await writeData(data);
-  res.status(201).json(sprint);
+  const sp = await Sprint.create({ name, startDate, endDate });
+  res.status(201).json(toSprint(sp));
 }));
 
 app.delete('/api/sprints/:id', wrap(async (req, res) => {
-  const data = await readData();
-  data.sprints = data.sprints.filter(s => s.id !== req.params.id);
-  data.stories = data.stories.filter(s => s.sprintId !== req.params.id);
-  await writeData(data);
+  await Sprint.findByIdAndDelete(req.params.id);
+  await Story.deleteMany({ sprintId: req.params.id });
   res.status(204).end();
 }));
 
 // ---------- Stories ----------
 app.get('/api/sprints/:sprintId/stories', wrap(async (req, res) => {
-  const data = await readData();
-  res.json(data.stories.filter(s => s.sprintId === req.params.sprintId));
+  const list = await Story.find({ sprintId: req.params.sprintId }).lean();
+  res.json(list.map(toStory));
 }));
 
 app.post('/api/sprints/:sprintId/stories', wrap(async (req, res) => {
-  const { storyNumber, title, description, comments, documentLink, status } = req.body;
+  const { storyNumber, title, description = '', comments = '', documentLink = '', status = 'To Do' } = req.body;
   if (!storyNumber || !title) {
     return res.status(400).json({ error: 'storyNumber and title are required' });
   }
-  const data = await readData();
-  const sprintExists = data.sprints.some(s => s.id === req.params.sprintId);
-  if (!sprintExists) return res.status(404).json({ error: 'sprint not found' });
+  const exists = await Sprint.exists({ _id: req.params.sprintId });
+  if (!exists) return res.status(404).json({ error: 'sprint not found' });
 
-  const story = {
-    id: nanoid(8),
+  const st = await Story.create({
     sprintId: req.params.sprintId,
-    storyNumber,
-    title,
-    description: description || '',
-    comments: comments || '',
-    documentLink: documentLink || '',
-    status: status || 'To Do',
-    createdAt: new Date().toISOString(),
-  };
-  data.stories.push(story);
-  await writeData(data);
-  res.status(201).json(story);
+    storyNumber, title, description, comments, documentLink, status,
+  });
+  res.status(201).json(toStory(st));
 }));
 
 app.put('/api/stories/:id', wrap(async (req, res) => {
-  const data = await readData();
-  const idx = data.stories.findIndex(s => s.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'story not found' });
-  data.stories[idx] = { ...data.stories[idx], ...req.body, id: data.stories[idx].id };
-  await writeData(data);
-  res.json(data.stories[idx]);
+  const { id, _id, ...updates } = req.body;
+  const st = await Story.findByIdAndUpdate(req.params.id, updates, { new: true });
+  if (!st) return res.status(404).json({ error: 'story not found' });
+  res.json(toStory(st));
 }));
 
 app.delete('/api/stories/:id', wrap(async (req, res) => {
-  const data = await readData();
-  data.stories = data.stories.filter(s => s.id !== req.params.id);
-  await writeData(data);
+  await Story.findByIdAndDelete(req.params.id);
   res.status(204).end();
 }));
 
@@ -107,5 +111,4 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: err.message });
 });
 
-const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));

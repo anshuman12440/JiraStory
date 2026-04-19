@@ -1,4 +1,6 @@
-const BASE = '/api';
+// In dev, Vite proxies /api → http://localhost:4000 (see vite.config.js).
+// In production, set VITE_API_URL to the deployed backend URL (e.g. https://myapp.onrender.com/api).
+const BASE = import.meta.env.VITE_API_URL || '/api';
 
 async function request(url, options = {}) {
   let res;

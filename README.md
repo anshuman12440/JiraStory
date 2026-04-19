@@ -1,65 +1,102 @@
 # Jira Story Capture
 
-A small web app to track Jira stories you worked on, organized by sprint (with start/end dates), story numbers, comments, and document links.
+A small web app to track Jira stories you worked on, organized by sprint, story number, comments, status, and document links.
 
-**Stack**
-- Frontend: React + Vite (JavaScript)
+## Stack
+
+- Frontend: React + Vite
 - Backend: Node.js + Express
-- Storage: local JSON file (`backend/data.json`) — easy to swap for MongoDB later
+- Database: MongoDB with Mongoose
 
 ## Folder Structure
-```
+
+```text
 Jira Story capture/
-├── backend/         # Express REST API
-│   ├── server.js
-│   └── package.json
-└── frontend/        # React app (Vite)
-    ├── index.html
-    ├── package.json
-    └── src/
-        ├── main.jsx
-        ├── App.jsx
-        ├── App.css
-        ├── api.js
-        └── components/
+|-- backend/         # Express REST API
+|   |-- server.js
+|   |-- package.json
+|   `-- .env.example
+`-- frontend/        # React app (Vite)
+    |-- index.html
+    |-- package.json
+    |-- .env.example
+    `-- src/
 ```
 
 ## Prerequisites
-- Node.js v18 or newer (`node -v` to check)
+
+- Node.js 18 or newer
+- MongoDB Atlas database, or another MongoDB connection string
 
 ## Run Locally
 
-Open **two terminals**.
+Open two terminals.
 
-**Terminal 1 — Backend:**
+Backend:
+
 ```bash
 cd backend
 npm install
+copy .env.example .env
 npm run dev
 ```
-API runs on `http://localhost:4000`.
 
-**Terminal 2 — Frontend:**
+Fill `backend/.env` with your real `MONGODB_URI`.
+
+Frontend:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-App opens at `http://localhost:5173`. Vite proxies `/api/*` calls to the backend.
 
-## Features (v1)
-- Create sprints with name + start/end dates
-- Add stories under a sprint (story #, title, status, description, comments, document URL)
-- Edit / delete stories
-- Delete sprint (also deletes its stories)
+The app opens at `http://localhost:5173`. In development, Vite proxies `/api/*` requests to `http://localhost:4000`.
 
-## Planned (v2)
-- Login / authentication
-- File uploads (instead of just URLs)
-- Filter / search across sprints
-- Migrate JSON storage → MongoDB Atlas (for deployment)
+## Deployment
 
-## Deployment Notes
-- Frontend → Vercel or Netlify
-- Backend → Render or Railway
-- Replace JSON file storage with MongoDB Atlas (free tier) before deploying — local files don't persist on free hosts.
+Recommended setup:
+
+- Frontend: Vercel or Netlify
+- Backend: Render or Railway
+- Database: MongoDB Atlas
+
+Backend environment variables:
+
+```text
+MONGODB_URI=mongodb+srv://...
+PORT=4000
+FRONTEND_URL=https://your-frontend-domain.vercel.app
+```
+
+Frontend environment variables:
+
+```text
+VITE_API_URL=https://your-backend-domain.onrender.com/api
+```
+
+Use the backend start command:
+
+```bash
+npm start
+```
+
+Use the frontend build command:
+
+```bash
+npm run build
+```
+
+## API Health Check
+
+After the backend is deployed, open:
+
+```text
+https://your-backend-domain.onrender.com/api/health
+```
+
+Expected response:
+
+```json
+{ "ok": true }
+```
