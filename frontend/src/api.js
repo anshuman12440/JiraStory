@@ -29,10 +29,19 @@ export const api = {
   createSprint: (data) => request('/sprints', { method: 'POST', body: JSON.stringify(data) }),
   deleteSprint: (id) => request(`/sprints/${id}`, { method: 'DELETE' }),
 
+  listAllStories: () => request('/stories'),
   listStories: (sprintId) => request(`/sprints/${sprintId}/stories`),
   createStory: (sprintId, data) =>
     request(`/sprints/${sprintId}/stories`, { method: 'POST', body: JSON.stringify(data) }),
   updateStory: (id, data) =>
     request(`/stories/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteStory: (id) => request(`/stories/${id}`, { method: 'DELETE' }),
+
+  listStandups: (sprintId, date) =>
+    request(`/sprints/${sprintId}/standups${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  createStandup: (sprintId, data) =>
+    request(`/sprints/${sprintId}/standups`, { method: 'POST', body: JSON.stringify(data) }),
+  updateStandup: (id, data) =>
+    request(`/standups/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteStandup: (id) => request(`/standups/${id}`, { method: 'DELETE' }),
 };
