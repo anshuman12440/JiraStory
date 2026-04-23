@@ -87,8 +87,18 @@ function StoryCard({ story, onChanged }) {
 
   const hasDetails = story.description || story.comments || story.documentLink;
 
+  function handleDragStart(e) {
+    e.dataTransfer.setData('application/x-story', JSON.stringify(story));
+    e.dataTransfer.effectAllowed = 'copy';
+  }
+
   return (
-    <article className="story-card" onClick={() => hasDetails && setExpanded(v => !v)}>
+    <article
+      className="story-card"
+      draggable={!editing}
+      onDragStart={handleDragStart}
+      onClick={() => hasDetails && setExpanded(v => !v)}
+    >
       <div className="card-top">
         <span className="story-num">{story.storyNumber}</span>
         <select

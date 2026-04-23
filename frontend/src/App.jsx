@@ -5,6 +5,7 @@ import SprintList from './components/SprintList';
 import StoryForm from './components/StoryForm';
 import StoryBoard from './components/StoryBoard';
 import Stats from './components/Stats';
+import DailyStandup from './components/DailyStandup';
 
 export default function App() {
   const [sprints, setSprints] = useState([]);
@@ -13,6 +14,7 @@ export default function App() {
   const [allStories, setAllStories] = useState([]);
   const [search, setSearch] = useState('');
   const [showSprintForm, setShowSprintForm] = useState(false);
+  const [showStandup, setShowStandup] = useState(false);
   const [error, setError] = useState('');
 
   async function loadSprints() {
@@ -27,8 +29,8 @@ export default function App() {
 
   async function loadAllStories() {
     try {
-      const lists = await Promise.all(sprints.map(s => api.listStories(s.id)));
-      setAllStories(lists.flat());
+      const data = await api.listAllStories();
+      setAllStories(data);
     } catch (e) {
       setError(e.message);
     }
@@ -134,14 +136,26 @@ export default function App() {
                     {selectedSprint.startDate} → {selectedSprint.endDate}
                   </span>
                 </div>
-                <input
-                  type="search"
-                  className="search"
-                  placeholder="Search stories..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
+                <div className="sprint-header-actions">
+                  <button
+                    className="ghost-btn"
+                    onClick={() => setShowStandup(v => !v)}
+                  >
+                    {showStandup ? 'Hide Standup' : 'Daily Standup'}
+                  </button>
+                  <input
+                    type="search"
+                    className="search"
+                    placeholder="Search stories..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
               </div>
+
+              {showStandup && (
+                <DailyStandup sprintId={selectedSprint.id} />
+              )}
 
               <StoryForm
                 sprintId={selectedSprint.id}
